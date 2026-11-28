@@ -52,7 +52,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for ABI and linker details.
 Cargo has no `cargo run --git`; this builds the source and then runs it:
 
 ```sh
-cargo install --git https://github.com/ebraminio/sysweb --bin syswebd --locked \
+cargo install --git https://github.com/ebraminio/sysweb sysweb --bin syswebd --locked \
   && syswebd --root ./public
 ```
 
