@@ -808,19 +808,15 @@ pub fn render_entry<const N: usize>(
         }
     }
 
-    if !out.push(b"</td><td class=\"modified\"><span class=\"time\" data-ts=\"")
-        || !out.push_u64(entry.mtime.max(0) as u64)
-        || !out.push(b"\">")
-        || !out.push(&time_buf[..time_len])
-        || !out.push(b"</span></td><td class=\"size\">")
-        || !out.push(size)
-        || !out.push(b"</td><td class=\"type\">")
-        || !out.push(display_type)
-        || !out.push(b"</td></tr>\n")
-    {
-        return false;
-    }
-    true
+    out.push(b"</td><td class=\"modified\"><span class=\"time\" data-ts=\"")
+        && out.push_u64(entry.mtime.max(0) as u64)
+        && out.push(b"\">")
+        && out.push(&time_buf[..time_len])
+        && out.push(b"</span></td><td class=\"size\">")
+        && out.push(size)
+        && out.push(b"</td><td class=\"type\">")
+        && out.push(display_type)
+        && out.push(b"</td></tr>\n")
 }
 
 fn file_type(name: &[u8]) -> &'static [u8] {
@@ -1006,8 +1002,8 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        civil_from_days, format_size, format_time, render_head_prefix, render_head_suffix,
-        render_tail_prefix, render_tail_suffix, FixedBuf,
+        civil_from_days, format_size, format_time, render_entry, render_head_prefix,
+        render_head_suffix, render_tail_prefix, render_tail_suffix, DirEntry, EntryKind, FixedBuf,
     };
 
     #[test]
@@ -1047,6 +1043,28 @@ mod tests {
         for piece in [&head_prefix, &head_suffix, &tail_prefix, &tail_suffix] {
             assert!(piece.len() < PIECE, "piece={}", piece.len());
         }
+    }
+
+    #[test]
+    fn entry_rendering_stops_at_buffer_overflow() {
+        const PREFIX: &[u8] = b"<tr data-name=\"a.txt\" data-ts=\"0\" data-size=\"1\" data-type=\"file\"><td class=\"name\"><a href=\"/a.txt\">a.txt</a>";
+        const MODIFIED: &[u8] = b"</td><td class=\"modified\"><span class=\"time\" data-ts=\"";
+        let entry = DirEntry {
+            name_len: 5,
+            kind: EntryKind::File,
+            len: 1,
+            mtime: 0,
+        };
+        let mut full = FixedBuf::<512>::new();
+        assert!(render_entry(&mut full, b"/", b"a.txt", entry));
+        assert_eq!(
+            full.as_slice(),
+            b"<tr data-name=\"a.txt\" data-ts=\"0\" data-size=\"1\" data-type=\"file\"><td class=\"name\"><a href=\"/a.txt\">a.txt</a></td><td class=\"modified\"><span class=\"time\" data-ts=\"0\">1970-01-01 00:00</span></td><td class=\"size\">1 B</td><td class=\"type\">text/plain</td></tr>\n"
+        );
+
+        let mut truncated = FixedBuf::<{ PREFIX.len() + MODIFIED.len() - 1 }>::new();
+        assert!(!render_entry(&mut truncated, b"/", b"a.txt", entry));
+        assert_eq!(truncated.as_slice(), PREFIX);
     }
 
     #[test]
